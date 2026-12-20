@@ -5,6 +5,26 @@ import { createQrCodeSvg } from './qrcode.js';
 
 let config = null;
 
+const MAX_EXPIRATION_TIMER_CHUNK_MS = 60 * 60 * 1000;
+
+const parseDurationToMilliseconds = (duration) => {
+    const normalizedDuration = String(duration ?? '').trim();
+    const match = normalizedDuration.match(/^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+    if (!match) {
+        return null;
+    }
+
+    const [, weeks = '0', days = '0', hours = '0', minutes = '0', seconds = '0'] = match;
+    const total = Number(weeks) * 7 * 24 * 60 * 60 * 1000
+        + Number(days) * 24 * 60 * 60 * 1000
+        + Number(hours) * 60 * 60 * 1000
+        + Number(minutes) * 60 * 1000
+        + Number(seconds) * 1000;
+    const isValidDuration = Number.isFinite(total) && total > 0;
+
+    return isValidDuration ? total : null;
+};
+
 const encodeMessage = (data) => encodeURIComponent(stringToSaltedBase64(JSON.stringify(data)));
 const createMessageLink = (data) => `${window.location.origin}?${data}`;
 
@@ -115,11 +135,57 @@ const initPage = async () => {
         readMessageInputMessageId.dispatchEvent(new Event('input', { bubbles: true }));
     };
 
+    let writeOutputExpiresAt = null;
+    let writeOutputTimerId = null;
+
+    const cancelWriteOutputExpirationTimer = () => {
+        if (writeOutputTimerId !== null) {
+            clearTimeout(writeOutputTimerId);
+            writeOutputTimerId = null;
+        }
+    };
+
     const clearOneClickOutput = () => {
         writeMessageOutputRowOneClick.classList.add('writeMessageOutputRowHidden');
         writeMessageOutputUrlOneClick.textContent = '';
         writeMessageOutputRowOneClickQr.classList.add('writeMessageOutputRowHidden');
         writeMessageOutputQrOneClick.replaceChildren();
+    };
+
+    const clearWriteOutput = () => {
+        cancelWriteOutputExpirationTimer();
+        writeOutputExpiresAt = null;
+        writeMessageOutputMessageId.textContent = '';
+        writeMessageOutputTwoStepKey.textContent = '';
+        writeMessageOutputUrlTwoStep.textContent = '';
+        clearOneClickOutput();
+    };
+
+    const syncWriteOutputExpiration = () => {
+        cancelWriteOutputExpirationTimer();
+
+        if (writeOutputExpiresAt === null) {
+            return;
+        }
+
+        const remainingMs = writeOutputExpiresAt - Date.now();
+        if (remainingMs <= 0) {
+            clearWriteOutput();
+            const isShowingWriteOutput = globalState.classList.contains('mode-writing')
+                && globalState.classList.contains('state-success');
+            if (isShowingWriteOutput) {
+                setGlobalState('state-input');
+            }
+            return;
+        }
+
+        if (document.hidden) {
+            return;
+        }
+
+        // Chunk long delays to stay below the 32-bit setTimeout limit and recover from sleep drift.
+        const nextDelayMs = Math.min(remainingMs, MAX_EXPIRATION_TIMER_CHUNK_MS);
+        writeOutputTimerId = setTimeout(syncWriteOutputExpiration, nextDelayMs);
     };
 
     const renderOneClickQr = (oneClickUrl) => {
@@ -137,7 +203,7 @@ const initPage = async () => {
     const switchMode = (modeClass) => {
         readMessageInputForm.reset();
         writeMessageInputForm.reset();
-        clearOneClickOutput();
+        clearWriteOutput();
         setGlobalMode(modeClass);
         setGlobalState('state-input');
     };
@@ -203,15 +269,18 @@ const initPage = async () => {
 
     const submitWriteForm = async (event) => {
         event.preventDefault();
+        clearWriteOutput();
         setGlobalState('state-submitting', 'Submitting...');
 
         try {
             const expiration = writeMessageInputExpiration.value;
             const expirationOption = config.expirationOptions.find((option) => String(option.value) === expiration);
             const allowOneClick = expirationOption?.allowOneClick;
+            const expirationDurationMs = parseDurationToMilliseconds(expiration);
 
             const key = await generateAESKey();
             const encryptedValue = await encryptText(writeMessageInputText.value, key);
+            const writeStartedAt = Date.now();
             const id = await client.write(expiration, encryptedValue);
 
             const messageData = encodeMessage({ expiration, id });
@@ -233,10 +302,15 @@ const initPage = async () => {
                 clearOneClickOutput();
             }
 
+            if (expirationDurationMs !== null) {
+                writeOutputExpiresAt = writeStartedAt + expirationDurationMs;
+            }
+
             writeMessageInputText.value = '';
             setGlobalState('state-success');
+            syncWriteOutputExpiration();
         } catch (error) {
-            clearOneClickOutput();
+            clearWriteOutput();
             setGlobalState(
                 'state-error',
                 error.message.startsWith('Error (')
@@ -253,6 +327,9 @@ const initPage = async () => {
     readMessageInputMessageId.addEventListener('input', normalizeMessageIdInput);
     readMessageInputForm.addEventListener('submit', submitReadForm);
     writeMessageInputForm.addEventListener('submit', submitWriteForm);
+    document.addEventListener('visibilitychange', syncWriteOutputExpiration);
+    window.addEventListener('pageshow', syncWriteOutputExpiration);
+    window.addEventListener('focus', syncWriteOutputExpiration);
 
     renderExpirationOptions(writeMessageInputExpiration);
     setGlobalState('state-input');
