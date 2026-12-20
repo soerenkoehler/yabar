@@ -117,6 +117,13 @@ const initPage = async () => {
         readMessageInputMessageId.dispatchEvent(new Event('input', { bubbles: true }));
     };
 
+    const clearOneClickOutput = () => {
+        writeMessageOutputRowOneClick.classList.add('writeMessageOutputRowHidden');
+        writeMessageOutputUrlOneClick.textContent = '';
+        writeMessageOutputRowOneClickQr.classList.add('writeMessageOutputRowHidden');
+        writeMessageOutputQrOneClick.replaceChildren();
+    };
+
     let writeOutputExpiresAt = null;
     let writeOutputTimerId = null;
 
@@ -125,13 +132,6 @@ const initPage = async () => {
             clearTimeout(writeOutputTimerId);
             writeOutputTimerId = null;
         }
-    };
-
-    const clearOneClickOutput = () => {
-        writeMessageOutputRowOneClick.classList.add('writeMessageOutputRowHidden');
-        writeMessageOutputUrlOneClick.textContent = '';
-        writeMessageOutputRowOneClickQr.classList.add('writeMessageOutputRowHidden');
-        writeMessageOutputQrOneClick.replaceChildren();
     };
 
     const clearWriteOutput = () => {
