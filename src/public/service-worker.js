@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yabar-cloudflare-pwa-v1';
+const CACHE_NAME = 'yabar-cloudflare-pwa-v2';
 
 const CORE_ASSETS = [
     '/',
@@ -11,6 +11,8 @@ const CORE_ASSETS = [
     '/manifest.webmanifest',
     '/maytra.regular.woff2',
     '/offline.html',
+    '/qrcode.js',
+    '/vendor/uqr.js',
     '/icons/icon-192.png',
     '/icons/icon-512.png'
 ];

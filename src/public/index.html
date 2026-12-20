@@ -344,6 +344,22 @@
             margin-top: 1em;
         }
 
+        #writeMessageOutputQrOneClick {
+            display: inline-block;
+            padding: 0.5rem;
+            background: #ffffff;
+            border: 1px solid var(--input-border);
+            border-radius: 0.45rem;
+            line-height: 0;
+        }
+
+        #writeMessageOutputQrOneClick svg {
+            display: block;
+            width: min(14rem, 70vw);
+            height: auto;
+            aspect-ratio: 1;
+        }
+
         #pageFooter {
             display: flex;
             align-items: center;
@@ -438,6 +454,10 @@
                         <div class="writeMessageOutputRow writeMessageOutputRowHidden" id="writeMessageOutputRowOneClick">
                             <span class="writeMessageOutputLabel">OneClick URL</span>
                             <span class="writeMessageOutputValue clickToCopy" id="writeMessageOutputUrlOneClick" title="Click to copy"></span>
+                        </div>
+                        <div class="writeMessageOutputRow writeMessageOutputRowHidden" id="writeMessageOutputRowOneClickQr">
+                            <span class="writeMessageOutputLabel">OneClick QR</span>
+                            <div id="writeMessageOutputQrOneClick"></div>
                         </div>
                     </div>
                 </div>

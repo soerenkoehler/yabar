@@ -1,6 +1,7 @@
 import { apiClient } from './api.js';
 import { decryptText, encryptText, generateAESKey } from './aes.js';
 import { saltedBase64ToString, stringToSaltedBase64 } from './base64.js';
+import { createQrCodeSvg } from './qrcode.js';
 
 let config = null;
 
@@ -66,6 +67,8 @@ const initPage = async () => {
     const writeMessageOutputTwoStepKey = document.getElementById('writeMessageOutputKeyTwoStep');
     const writeMessageOutputRowOneClick = document.getElementById('writeMessageOutputRowOneClick');
     const writeMessageOutputUrlOneClick = document.getElementById('writeMessageOutputUrlOneClick');
+    const writeMessageOutputRowOneClickQr = document.getElementById('writeMessageOutputRowOneClickQr');
+    const writeMessageOutputQrOneClick = document.getElementById('writeMessageOutputQrOneClick');
 
     for (const outputElement of [
         writeMessageOutputMessageId,
@@ -112,9 +115,29 @@ const initPage = async () => {
         readMessageInputMessageId.dispatchEvent(new Event('input', { bubbles: true }));
     };
 
+    const clearOneClickOutput = () => {
+        writeMessageOutputRowOneClick.classList.add('writeMessageOutputRowHidden');
+        writeMessageOutputUrlOneClick.textContent = '';
+        writeMessageOutputRowOneClickQr.classList.add('writeMessageOutputRowHidden');
+        writeMessageOutputQrOneClick.replaceChildren();
+    };
+
+    const renderOneClickQr = (oneClickUrl) => {
+        try {
+            const qrCodeSvg = createQrCodeSvg(oneClickUrl);
+            writeMessageOutputQrOneClick.replaceChildren(qrCodeSvg);
+            writeMessageOutputRowOneClickQr.classList.remove('writeMessageOutputRowHidden');
+        } catch (error) {
+            console.error('QR code generation failed:', error);
+            writeMessageOutputQrOneClick.replaceChildren();
+            writeMessageOutputRowOneClickQr.classList.add('writeMessageOutputRowHidden');
+        }
+    };
+
     const switchMode = (modeClass) => {
         readMessageInputForm.reset();
         writeMessageInputForm.reset();
+        clearOneClickOutput();
         setGlobalMode(modeClass);
         setGlobalState('state-input');
     };
@@ -197,20 +220,23 @@ const initPage = async () => {
             writeMessageOutputUrlTwoStep.textContent = createMessageLink(messageData);
 
             if (allowOneClick) {
-                writeMessageOutputRowOneClick.classList.remove('writeMessageOutputRowHidden');
-                writeMessageOutputUrlOneClick.textContent = createMessageLink(encodeMessage({
+                const oneClickData = encodeMessage({
                     expiration,
                     id,
                     key
-                }));
+                });
+                const oneClickUrl = createMessageLink(oneClickData);
+                writeMessageOutputRowOneClick.classList.remove('writeMessageOutputRowHidden');
+                writeMessageOutputUrlOneClick.textContent = oneClickUrl;
+                renderOneClickQr(oneClickUrl);
             } else {
-                writeMessageOutputRowOneClick.classList.add('writeMessageOutputRowHidden');
-                writeMessageOutputUrlOneClick.textContent = '';
+                clearOneClickOutput();
             }
 
             writeMessageInputText.value = '';
             setGlobalState('state-success');
         } catch (error) {
+            clearOneClickOutput();
             setGlobalState(
                 'state-error',
                 error.message.startsWith('Error (')
