@@ -7,24 +7,6 @@ let config = null;
 
 const MAX_EXPIRATION_TIMER_CHUNK_MS = 60 * 60 * 1000;
 
-const parseDurationToMilliseconds = (duration) => {
-    const normalizedDuration = String(duration ?? '').trim();
-    const match = normalizedDuration.match(/^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
-    if (!match) {
-        return null;
-    }
-
-    const [, weeks = '0', days = '0', hours = '0', minutes = '0', seconds = '0'] = match;
-    const total = Number(weeks) * 7 * 24 * 60 * 60 * 1000
-        + Number(days) * 24 * 60 * 60 * 1000
-        + Number(hours) * 60 * 60 * 1000
-        + Number(minutes) * 60 * 1000
-        + Number(seconds) * 1000;
-    const isValidDuration = Number.isFinite(total) && total > 0;
-
-    return isValidDuration ? total : null;
-};
-
 const encodeMessage = (data) => encodeURIComponent(stringToSaltedBase64(JSON.stringify(data)));
 const createMessageLink = (data) => `${window.location.origin}?${data}`;
 
@@ -276,7 +258,10 @@ const initPage = async () => {
             const expiration = writeMessageInputExpiration.value;
             const expirationOption = config.expirationOptions.find((option) => String(option.value) === expiration);
             const allowOneClick = expirationOption?.allowOneClick;
-            const expirationDurationMs = parseDurationToMilliseconds(expiration);
+            const expirationDurationMs = expirationOption?.durationMs;
+            const hasValidDuration = typeof expirationDurationMs === 'number'
+                && Number.isFinite(expirationDurationMs)
+                && expirationDurationMs > 0;
 
             const key = await generateAESKey();
             const encryptedValue = await encryptText(writeMessageInputText.value, key);
@@ -302,7 +287,7 @@ const initPage = async () => {
                 clearOneClickOutput();
             }
 
-            if (expirationDurationMs !== null) {
+            if (hasValidDuration) {
                 writeOutputExpiresAt = writeStartedAt + expirationDurationMs;
             }
 

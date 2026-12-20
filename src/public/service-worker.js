@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yabar-cloudflare-pwa-v3';
+const CACHE_NAME = 'yabar-cloudflare-pwa-v4';
 
 const CORE_ASSETS = [
     '/',

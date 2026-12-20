@@ -28,11 +28,41 @@ const parseJsonBody = async (request) => {
     }
 };
 
-const getConfig = (env) => {
-    if (env.config && typeof env.config === 'object' && Array.isArray(env.config.expirationOptions)) {
-        return env.config;
+const parseDurationToMilliseconds = (duration) => {
+    const normalizedDuration = String(duration ?? '').trim();
+    const match = normalizedDuration.match(/^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+    if (!match) {
+        return null;
     }
-    throw httpError(500, 'Bad configuration');
+
+    const [, weeks = '0', days = '0', hours = '0', minutes = '0', seconds = '0'] = match;
+    const total = Number(weeks) * 7 * 24 * 60 * 60 * 1000
+        + Number(days) * 24 * 60 * 60 * 1000
+        + Number(hours) * 60 * 60 * 1000
+        + Number(minutes) * 60 * 1000
+        + Number(seconds) * 1000;
+    const isValidDuration = Number.isFinite(total) && total > 0;
+
+    return isValidDuration ? total : null;
+};
+
+const getConfig = (env) => {
+    if (!(Boolean(env.config)
+        && typeof env.config === 'object'
+        && Array.isArray(env.config.expirationOptions))) {
+        throw httpError(500, 'Bad configuration');
+    }
+
+    return {
+        ...env.config,
+        expirationOptions: env.config.expirationOptions.map((option) => {
+            const durationMs = parseDurationToMilliseconds(option?.value);
+            return {
+                ...option,
+                durationMs
+            };
+        })
+    };
 };
 
 const getExpirationOptions = (env) => getConfig(env).expirationOptions;
@@ -47,22 +77,6 @@ const validateExpiration = (env, expiration) => {
         throw httpError(400, `Unsupported expiration '${expiration}'`);
     }
     return normalized;
-};
-
-const parseDurationToMilliseconds = (duration) => {
-    const match = String(duration ?? '').trim().match(/^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
-    if (!match) {
-        return null;
-    }
-
-    const [, weeks = '0', days = '0', hours = '0', minutes = '0', seconds = '0'] = match;
-    const total = Number(weeks) * 7 * 24 * 60 * 60 * 1000
-        + Number(days) * 24 * 60 * 60 * 1000
-        + Number(hours) * 60 * 60 * 1000
-        + Number(minutes) * 60 * 1000
-        + Number(seconds) * 1000;
-
-    return Number.isFinite(total) && total > 0 ? total : null;
 };
 
 const handleWrite = async (request, env) => {
